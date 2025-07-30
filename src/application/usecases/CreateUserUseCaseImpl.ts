@@ -34,7 +34,7 @@ export class CreateUserUseCaseImpl implements CreateUserUseCase {
         }
 
         // Create new user
-        const user = User.create(request.email, request.name);
+        const user = User.create(request.email, request.name, request.createdBy);
         
         // Copy domain events before saving (as save() will clear them)
         const domainEvents = [...user.domainEvents];

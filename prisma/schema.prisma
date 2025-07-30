@@ -14,42 +14,46 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  version   Int      @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime? @map("deleted_at")
+  id         String   @id @default(uuid())
+  email      String   @unique
+  name       String
+  version    Int      @default(1)
+  created_at DateTime @default(now()) @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+  created_by Json? @map("created_by") // {id, name, email}
+  updated_by Json? @map("updated_by") // {id, name, email}
+  deleted_by Json? @map("deleted_by") // {id, name, email}
 
   @@map("users")
 }
 
 model OutboxEvent {
-  id           String   @id @default(cuid())
-  eventType    String   @map("event_type")
-  eventData    Json     @map("event_data")
-  metadata     Json?    @map("metadata")
-  processed    Boolean  @default(false)
-  processedAt  DateTime? @map("processed_at")
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  event_type  String   @map("event_type")
+  event_data  Json     @map("event_data")
+  metadata    Json?    @map("metadata")
+  processed   Boolean  @default(false)
+  processed_at DateTime? @map("processed_at")
+  created_at  DateTime @default(now()) @map("created_at")
 
   @@map("outbox_events")
 }
 
 model EventLog {
-  id           String   @id @default(cuid())
-  aggregateId  String   @map("aggregate_id")
-  eventType    String   @map("event_type")
-  eventVersion Int      @map("event_version")
-  eventData    Json     @map("event_data")
-  metadata     Json?    @map("metadata")
-  occurredAt   DateTime @map("occurred_at")
-  position     BigInt   @default(autoincrement())
+  id            String   @id @default(uuid())
+  aggregate_id  String   @map("aggregate_id")
+  event_type    String   @map("event_type")
+  event_version Int      @map("event_version")
+  event_data    Json     @map("event_data")
+  metadata      Json?    @map("metadata")
+  occurred_at   DateTime @map("occurred_at")
+  position      BigInt   @default(autoincrement())
+  updated_by    Json?    @map("updated_by") // {id, name, email}
   
-  @@index([aggregateId])
-  @@index([eventType])
-  @@index([occurredAt])
+  @@index([aggregate_id])
+  @@index([event_type])
+  @@index([occurred_at])
   @@index([position])
   @@map("event_logs")
 }

@@ -13,7 +13,17 @@ export class PrismaEventStore implements EventStore {
     this.prisma = DatabaseClient.getInstance();
   }
 
-  async saveEvents(aggregateId: string, events: DomainEvent[], expectedVersion: number): Promise<void> {
+  private extractUpdatedBy(event_data: any): any {
+    if (event_data.updatedBy) {
+      return event_data.updatedBy;
+    }
+    if (event_data.deletedBy) {
+      return event_data.deletedBy;
+    }
+    return null;
+  }
+
+  async saveEvents(aggregate_id: string, events: DomainEvent[], expectedVersion: number): Promise<void> {
     if (events.length === 0) {
       return;
     }
@@ -22,11 +32,11 @@ export class PrismaEventStore implements EventStore {
       await this.prisma.$transaction(async (tx) => {
         // Check current version for optimistic concurrency control
         const lastEvent = await tx.eventLog.findFirst({
-          where: { aggregateId },
-          orderBy: { eventVersion: 'desc' },
+          where: { aggregate_id },
+          orderBy: { event_version: 'desc' },
         });
 
-        const currentVersion = lastEvent?.eventVersion || 0;
+        const currentVersion = lastEvent?.event_version || 0;
         if (currentVersion !== expectedVersion) {
           throw new Error(
             `Concurrency conflict. Expected version ${expectedVersion}, but current version is ${currentVersion}`
@@ -35,12 +45,14 @@ export class PrismaEventStore implements EventStore {
 
         // Save all events
         const eventRecords = events.map((event, index) => ({
-          aggregateId: event.aggregateId,
-          eventType: event.eventType,
-          eventVersion: expectedVersion + index + 1,
-          eventData: event.eventData,
+          id: event.id,
+          aggregate_id: event.aggregateId,
+          event_type: event.eventType,
+          event_version: expectedVersion + index + 1,
+          event_data: event.eventData,
           metadata: event.metadata || {},
-          occurredAt: event.occurredAt,
+          occurred_at: event.occurredAt,
+          updated_by: this.extractUpdatedBy(event.eventData),
         }));
 
         await tx.eventLog.createMany({
@@ -49,7 +61,7 @@ export class PrismaEventStore implements EventStore {
 
         logger.info(
           {
-            aggregateId,
+            aggregate_id,
             eventCount: events.length,
             newVersion: expectedVersion + events.length,
           },
@@ -57,29 +69,30 @@ export class PrismaEventStore implements EventStore {
         );
       });
     } catch (error) {
-      logger.error({ error, aggregateId, expectedVersion }, 'Failed to save events');
+      logger.error({ error, aggregate_id, expectedVersion }, 'Failed to save events');
       throw error;
     }
   }
 
-  async getEvents(aggregateId: string, fromVersion?: number): Promise<DomainEvent[]> {
-    const where: any = { aggregateId };
+  async getEvents(aggregate_id: string, fromVersion?: number): Promise<DomainEvent[]> {
+    const where: any = { aggregate_id };
     if (fromVersion !== undefined) {
-      where.eventVersion = { gt: fromVersion };
+      where.event_version = { gt: fromVersion };
     }
 
     const eventRecords = await this.prisma.eventLog.findMany({
       where,
-      orderBy: { eventVersion: 'asc' },
+      orderBy: { event_version: 'asc' },
     });
 
     return eventRecords.map((record: any) => ({
-      aggregateId: record.aggregateId,
-      eventType: record.eventType,
-      eventVersion: record.eventVersion,
-      eventData: record.eventData,
+      id: record.id,
+      aggregateId: record.aggregate_id,
+      eventType: record.event_type,
+      eventVersion: record.event_version,
+      eventData: record.event_data,
       metadata: record.metadata as any,
-      occurredAt: record.occurredAt,
+      occurredAt: record.occurred_at,
     }));
   }
 
@@ -93,20 +106,30 @@ export class PrismaEventStore implements EventStore {
       where,
       orderBy: { position: 'asc' },
       take: maxCount,
+      select: {
+        id: true,
+        aggregate_id: true,
+        event_type: true,
+        event_version: true,
+        event_data: true,
+        metadata: true,
+        occurred_at: true,
+      },
     });
 
     return eventRecords.map((record: any) => ({
-      aggregateId: record.aggregateId,
-      eventType: record.eventType,
-      eventVersion: record.eventVersion,
-      eventData: record.eventData,
+      id: record.id,
+      aggregateId: record.aggregate_id,
+      eventType: record.event_type,
+      eventVersion: record.event_version,
+      eventData: record.event_data,
       metadata: record.metadata as any,
-      occurredAt: record.occurredAt,
+      occurredAt: record.occurred_at,
     }));
   }
 
-  async getEventsByType(eventType: string, fromPosition?: number, maxCount?: number): Promise<DomainEvent[]> {
-    const where: any = { eventType };
+  async getEventsByType(event_type: string, fromPosition?: number, maxCount?: number): Promise<DomainEvent[]> {
+    const where: any = { event_type };
     if (fromPosition !== undefined) {
       where.position = { gt: fromPosition };
     }
@@ -115,15 +138,26 @@ export class PrismaEventStore implements EventStore {
       where,
       orderBy: { position: 'asc' },
       take: maxCount,
+      select: {
+        id: true,
+        aggregate_id: true,
+        event_type: true,
+        event_version: true,
+        event_data: true,
+        metadata: true,
+        occurred_at: true,
+        // Explicitly exclude position to avoid BigInt serialization issues
+      },
     });
 
     return eventRecords.map((record: any) => ({
-      aggregateId: record.aggregateId,
-      eventType: record.eventType,
-      eventVersion: record.eventVersion,
-      eventData: record.eventData,
+      id: record.id,
+      aggregateId: record.aggregate_id,
+      eventType: record.event_type,
+      eventVersion: record.event_version,
+      eventData: record.event_data,
       metadata: record.metadata as any,
-      occurredAt: record.occurredAt,
+      occurredAt: record.occurred_at,
     }));
   }
 

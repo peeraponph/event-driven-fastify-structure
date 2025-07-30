@@ -6,3 +6,7 @@ node_modules
 .env
 
 /src/generated/prisma
+
+# Test artifacts
+coverage
+*.log

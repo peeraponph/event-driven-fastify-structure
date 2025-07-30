@@ -38,7 +38,7 @@ export class DeleteUserUseCaseImpl implements DeleteUserUseCase {
         }
 
         // Delete user (soft delete with domain event)
-        existingUser.delete();
+        existingUser.delete(request.deletedBy);
 
         // Copy domain events before saving (as save() will clear them)
         const domainEvents = [...existingUser.domainEvents];

@@ -3,6 +3,7 @@ import { User } from '../../domain/entities/User';
 import { EventStore } from '../../domain/repositories/EventStore';
 import { ConflictError, NotFoundError } from '../../shared/errors';
 import { DatabaseClient } from '../database/DatabaseClient';
+import { Prisma } from '@prisma/client';
 import pino from 'pino';
 
 const logger = pino({ name: 'EventSourcedUserRepository' });
@@ -35,16 +36,21 @@ export class EventSourcedUserRepository implements UserRepository {
           email: user.email,
           name: user.name,
           version: user.version,
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt,
-          deletedAt: user.deletedAt,
+          created_at: user.createdAt,
+          updated_at: user.updatedAt,
+          deleted_at: user.deletedAt,
+          created_by: user.createdBy ? user.createdBy as any : Prisma.DbNull,
+          updated_by: user.updatedBy ? user.updatedBy as any : Prisma.DbNull,
+          deleted_by: user.deletedBy ? user.deletedBy as any : Prisma.DbNull,
         },
         update: {
           email: user.email,
           name: user.name,
           version: user.version,
-          updatedAt: user.updatedAt,
-          deletedAt: user.deletedAt,
+          updated_at: user.updatedAt,
+          deleted_at: user.deletedAt,
+          updated_by: user.updatedBy ? user.updatedBy as any : Prisma.DbNull,
+          deleted_by: user.deletedBy ? user.deletedBy as any : Prisma.DbNull,
         },
       });
 
@@ -85,7 +91,10 @@ export class EventSourcedUserRepository implements UserRepository {
 
       // Fallback to snapshot table
       const userRecord = await this.prisma.user.findUnique({
-        where: { id },
+        where: {
+          id,
+          deleted_at: null,
+        },
       });
 
       if (!userRecord) {
@@ -96,9 +105,12 @@ export class EventSourcedUserRepository implements UserRepository {
         userRecord.id,
         userRecord.email,
         userRecord.name,
-        userRecord.createdAt,
-        userRecord.updatedAt,
-        userRecord.deletedAt
+        userRecord.created_at,
+        userRecord.updated_at,
+        userRecord.deleted_at,
+        userRecord.created_by as any,
+        userRecord.updated_by as any,
+        userRecord.deleted_by as any
       );
     } catch (error) {
       logger.error({ error, userId: id }, 'Failed to find user by ID');
@@ -109,7 +121,10 @@ export class EventSourcedUserRepository implements UserRepository {
   async findByEmail(email: string): Promise<User | null> {
     // For email lookups, we use the snapshot table for performance
     const userRecord = await this.prisma.user.findUnique({
-      where: { email },
+      where: {
+        email,
+        deleted_at: null,
+      },
     });
 
     if (!userRecord) {
@@ -127,7 +142,8 @@ export class EventSourcedUserRepository implements UserRepository {
       this.prisma.user.findMany({
         skip: offset,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        where: { deleted_at: null },
+        orderBy: { created_at: 'desc' },
       }),
       this.prisma.user.count(),
     ]);
@@ -135,7 +151,17 @@ export class EventSourcedUserRepository implements UserRepository {
     // For list queries, we can use snapshots for performance
     // But we could reconstruct from events if needed for full consistency
     const userEntities = users.map(
-      (user: any) => new User(user.id, user.email, user.name, user.createdAt, user.updatedAt, user.deletedAt)
+      (user: any) => new User(
+        user.id, 
+        user.email, 
+        user.name, 
+        user.created_at, 
+        user.updated_at, 
+        user.deleted_at,
+        user.created_by,
+        user.updated_by,
+        user.deleted_by
+      )
     );
 
     return { users: userEntities, total };

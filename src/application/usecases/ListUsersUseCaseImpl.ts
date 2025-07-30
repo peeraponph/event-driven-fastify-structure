@@ -48,6 +48,10 @@ export class ListUsersUseCaseImpl implements ListUsersUseCase {
           email: user.email,
           name: user.name,
           createdAt: user.createdAt.toISOString(),
+          updatedAt: user.updatedAt.toISOString(),
+          createdBy: user.createdBy || undefined,
+          updatedBy: user.updatedBy || undefined,
+          deletedBy: user.deletedBy || undefined,
         })),
         pagination: {
           page,

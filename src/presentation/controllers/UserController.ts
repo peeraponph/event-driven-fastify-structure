@@ -84,12 +84,16 @@ export class UserController {
 
     try {
       const { email, name } = request.body as CreateUserRequest;
+      
+      // Get authenticated user from optional auth middleware
+      const authenticatedUser = (request as any).user || null;
 
       span.setAttributes({
         'http.method': request.method,
         'http.url': request.url,
         'user.email': email,
         'user.name': name,
+        'user.hasCreator': !!authenticatedUser,
       });
 
       // Basic validation
@@ -104,14 +108,27 @@ export class UserController {
         });
       }
 
-      const result = await this.createUserUseCase.execute({ email, name });
+      const result = await this.createUserUseCase.execute({ 
+        email, 
+        name,
+        createdBy: authenticatedUser ? {
+          id: authenticatedUser.id,
+          name: authenticatedUser.name,
+          email: authenticatedUser.email
+        } : undefined
+      });
 
       span.setAttributes({
         'user.id': result.id,
         'http.status_code': 202,
       });
 
-      logger.info({ userId: result.id, email, name }, 'User creation initiated');
+      logger.info({ 
+        userId: result.id, 
+        email, 
+        name, 
+        createdBy: authenticatedUser?.email || 'anonymous' 
+      }, 'User creation initiated');
 
       return reply.status(202).send(result);
     } catch (error) {
@@ -162,6 +179,7 @@ export class UserController {
     try {
       const { id } = request.params as { id: string };
       const { email, name } = request.body as Omit<UpdateUserRequest, 'id'>;
+      const currentUser = (request as any).user; // User info from auth middleware
 
       span.setAttributes({
         'http.method': request.method,
@@ -169,6 +187,8 @@ export class UserController {
         'user.id': id,
         'user.email': email || 'not_updated',
         'user.name': name || 'not_updated',
+        'updated_by.id': currentUser?.id || 'unknown',
+        'updated_by.email': currentUser?.email || 'unknown',
       });
 
       // Basic validation
@@ -194,7 +214,12 @@ export class UserController {
         });
       }
 
-      const result = await this.updateUserUseCase.execute({ id, email, name });
+      const result = await this.updateUserUseCase.execute({ 
+        id, 
+        email, 
+        name, 
+        updatedBy: currentUser 
+      });
 
       span.setAttributes({
         'user.id': result.id,
@@ -206,7 +231,8 @@ export class UserController {
         userId: result.id, 
         version: result.version,
         email: email || 'not_updated',
-        name: name || 'not_updated'
+        name: name || 'not_updated',
+        updatedBy: currentUser
       }, 'User updated successfully');
 
       return reply.status(200).send(result);
@@ -269,11 +295,14 @@ export class UserController {
 
     try {
       const { id } = request.params as { id: string };
+      const currentUser = (request as any).user; // User info from auth middleware
 
       span.setAttributes({
         'http.method': request.method,
         'http.url': request.url,
         'user.id': id,
+        'deleted_by.id': currentUser?.id || 'unknown',
+        'deleted_by.email': currentUser?.email || 'unknown',
       });
 
       // Basic validation
@@ -288,7 +317,10 @@ export class UserController {
         });
       }
 
-      const result = await this.deleteUserUseCase.execute({ id });
+      const result = await this.deleteUserUseCase.execute({ 
+        id, 
+        deletedBy: currentUser 
+      });
 
       span.setAttributes({
         'user.id': result.id,
@@ -298,7 +330,8 @@ export class UserController {
 
       logger.info({ 
         userId: result.id, 
-        version: result.version
+        version: result.version,
+        deletedBy: currentUser
       }, 'User deleted successfully');
 
       return reply.status(200).send(result);

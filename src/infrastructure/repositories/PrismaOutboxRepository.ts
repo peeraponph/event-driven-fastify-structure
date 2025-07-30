@@ -8,41 +8,42 @@ export class PrismaOutboxRepository implements OutboxRepository {
   async save(event: OutboxEvent): Promise<OutboxEvent> {
     const savedEvent = await this.prisma.outboxEvent.create({
       data: {
-        eventType: event.eventType,
-        eventData: event.eventData,
-        metadata: event.metadata ? JSON.parse(JSON.stringify(event.metadata)) : null,
+        id: event.id,
+        event_type: event.eventType,
+        event_data: event.eventData,
+        metadata: event.metadata as any,
         processed: event.processed,
-        processedAt: event.processedAt,
+        processed_at: event.processedAt,
       },
     });
 
     return new OutboxEvent(
       savedEvent.id,
-      savedEvent.eventType,
-      savedEvent.eventData,
+      savedEvent.event_type,
+      savedEvent.event_data,
       savedEvent.metadata as any,
       savedEvent.processed,
-      savedEvent.processedAt || undefined,
-      savedEvent.createdAt
+      savedEvent.processed_at || undefined,
+      savedEvent.created_at
     );
   }
 
   async findUnprocessed(): Promise<OutboxEvent[]> {
     const events = await this.prisma.outboxEvent.findMany({
       where: { processed: false },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { created_at: 'asc' },
     });
 
     return events.map(
       (event) =>
         new OutboxEvent(
           event.id,
-          event.eventType,
-          event.eventData,
+          event.event_type,
+          event.event_data,
           event.metadata as any,
           event.processed,
-          event.processedAt || undefined,
-          event.createdAt
+          event.processed_at || undefined,
+          event.created_at
         )
     );
   }
@@ -52,7 +53,7 @@ export class PrismaOutboxRepository implements OutboxRepository {
       where: { id: eventId },
       data: {
         processed: true,
-        processedAt: new Date(),
+        processed_at: new Date(),
       },
     });
   }

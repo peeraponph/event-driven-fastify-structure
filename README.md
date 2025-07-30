@@ -58,7 +58,7 @@ src/
 
 1. **Clone and navigate to the project:**
    ```bash
-   cd mcsv2
+   cd event-driven-fastify-structure
    ```
 
 2. **Install dependencies:**

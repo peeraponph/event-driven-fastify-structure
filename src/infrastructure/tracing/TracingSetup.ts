@@ -9,6 +9,12 @@ const logger = pino({ name: 'TracingSetup' });
 let sdk: NodeSDK | null = null;
 
 export const initializeTracing = () => {
+  // Skip tracing initialization in test environment to avoid cleanup issues
+  if (process.env.NODE_ENV === 'test') {
+    logger.info('Skipping OpenTelemetry tracing initialization in test environment');
+    return;
+  }
+  
   try {
     const serviceName = process.env.OTEL_SERVICE_NAME || 'user-service';
     const serviceVersion = process.env.OTEL_SERVICE_VERSION || '1.0.0';
@@ -46,9 +52,13 @@ export const shutdownTracing = async () => {
   if (sdk) {
     try {
       await sdk.shutdown();
+      sdk = null; // Reset the SDK reference
       logger.info('OpenTelemetry tracing shut down successfully');
     } catch (error) {
       logger.error(error, 'Error shutting down OpenTelemetry tracing');
     }
+  } else if (process.env.NODE_ENV === 'test') {
+    // In test environment, tracing might not be initialized
+    logger.info('OpenTelemetry tracing was not initialized (test environment)');
   }
 };

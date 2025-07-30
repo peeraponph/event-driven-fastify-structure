@@ -45,11 +45,11 @@ export class UpdateUserUseCaseImpl implements UpdateUserUseCase {
 
         // Update user fields
         if (request.email && request.email !== existingUser.email) {
-          existingUser.updateEmail(request.email);
+          existingUser.updateEmail(request.email, request.updatedBy);
         }
 
         if (request.name && request.name !== existingUser.name) {
-          existingUser.updateName(request.name);
+          existingUser.updateName(request.name, request.updatedBy);
         }
 
         // Copy domain events before saving (as save() will clear them)
